@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle Financeiro SASV 2026</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <img src="logo-sasv.png" alt="Logotipo SASV" class="logo">
+            <div class="header-copy">
+                <h1>Controle Financeiro SASV 2026</h1>
+                <p>Painel unico para acompanhar socios, participantes, parcelas e despesas.</p>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <aside class="sidebar">
+                <nav class="nav-menu" aria-label="Menu principal">
+                    <ul>
+                        <li><a href="#dashboard">Inicio</a></li>
+                        <li><a href="#socios">Socios</a></li>
+                        <li><a href="#participantes">Participantes do Sitio</a></li>
+                        <li><a href="#despesas">Despesas</a></li>
+                    </ul>
+                </nav>
+            </aside>
+
+            <main class="content-area">
+                <section id="dashboard" class="content-section active">
+                    <div class="section-heading section-heading-inline">
+                        <div>
+                            <h2>Saldo Atual e Movimentacao</h2>
+                            <p>O painel resume tudo o que foi pago, recebido e lancado no sistema.</p>
+                        </div>
+                        <div class="toolbar-actions">
+                            <button type="button" id="btn-exportar-backup" class="btn-secondary">Exportar backup JSON</button>
+                            <button type="button" id="btn-importar-backup" class="btn-secondary">Importar backup JSON</button>
+                            <input type="file" id="input-importar-backup" class="hidden" accept=".json,application/json">
+                        </div>
+                    </div>
+                    <p id="backup-status" class="helper-text hidden" role="status" aria-live="polite"></p>
+                    <p id="storage-status" class="helper-text">Armazenamento: carregando dados...</p>
+
+                    <div class="summary-grid">
+                        <article class="summary-card">
+                            <span class="summary-label">Saldo atual</span>
+                            <strong id="current-balance">R$ 0,00</strong>
+                        </article>
+                        <article class="summary-card">
+                            <span class="summary-label">Entradas confirmadas</span>
+                            <strong id="total-entradas">R$ 0,00</strong>
+                        </article>
+                        <article class="summary-card">
+                            <span class="summary-label">Saidas registradas</span>
+                            <strong id="total-saidas">R$ 0,00</strong>
+                        </article>
+                        <article class="summary-card">
+                            <span class="summary-label">Socios cadastrados</span>
+                            <strong id="total-socios">0</strong>
+                        </article>
+                        <article class="summary-card">
+                            <span class="summary-label">Participantes ativos</span>
+                            <strong id="total-participantes">0</strong>
+                        </article>
+                        <article class="summary-card">
+                            <span class="summary-label">Parcelas pagas</span>
+                            <strong id="parcelas-pagas">0/0</strong>
+                        </article>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Resumo grafico</h3>
+                            <p>Comparativo entre entradas, saidas e saldo liquido.</p>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="movementChart" aria-label="Grafico de movimentacao financeira"></canvas>
+                            <p id="chart-fallback" class="chart-fallback hidden">
+                                O grafico nao pode ser exibido sem a biblioteca externa, mas os totais acima continuam atualizados.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Relatorio por Periodo</h3>
+                            <p>Filtre um intervalo para analisar pagamentos e lancamentos sem alterar o resumo geral.</p>
+                        </div>
+                        <form id="relatorio-form" class="report-form">
+                            <div class="field-group">
+                                <label for="relatorio-data-inicial">Data inicial</label>
+                                <input type="date" id="relatorio-data-inicial">
+                            </div>
+                            <div class="field-group">
+                                <label for="relatorio-data-final">Data final</label>
+                                <input type="date" id="relatorio-data-final">
+                            </div>
+                            <div class="form-actions report-actions">
+                                <button type="submit">Aplicar periodo</button>
+                                <button type="button" id="btn-limpar-relatorio" class="btn-secondary">Limpar filtro</button>
+                            </div>
+                        </form>
+
+                        <div class="summary-grid report-grid">
+                            <article class="summary-card">
+                                <span class="summary-label">Recebido em parcelas</span>
+                                <strong id="report-recebido-parcelas">R$ 0,00</strong>
+                            </article>
+                            <article class="summary-card">
+                                <span class="summary-label">Entradas extras</span>
+                                <strong id="report-entradas-extras">R$ 0,00</strong>
+                            </article>
+                            <article class="summary-card">
+                                <span class="summary-label">Total de entradas</span>
+                                <strong id="report-total-entradas">R$ 0,00</strong>
+                            </article>
+                            <article class="summary-card">
+                                <span class="summary-label">Total de saidas</span>
+                                <strong id="report-total-saidas">R$ 0,00</strong>
+                            </article>
+                            <article class="summary-card">
+                                <span class="summary-label">Saldo do periodo</span>
+                                <strong id="report-saldo">R$ 0,00</strong>
+                            </article>
+                            <article class="summary-card">
+                                <span class="summary-label">Movimentacoes</span>
+                                <strong id="report-movimentacoes">0</strong>
+                            </article>
+                        </div>
+
+                        <p id="report-period-label" class="helper-text">
+                            Exibindo todo o historico.
+                        </p>
+                    </div>
+                </section>
+
+                <section id="socios" class="content-section">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Gestao de Socios</h2>
+                            <p>Cadastre, altere e remova socios conforme necessario.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Cadastro de Socio</h3>
+                        </div>
+                        <form id="socio-form" class="crud-form">
+                            <input type="hidden" id="socio-id">
+
+                            <div class="field-group">
+                                <label for="nome-socio">Nome completo</label>
+                                <input type="text" id="nome-socio" required>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="celular-socio">Celular</label>
+                                <input type="tel" id="celular-socio" required>
+                            </div>
+
+                            <div class="field-group field-span-2">
+                                <label for="email-socio">E-mail</label>
+                                <input type="email" id="email-socio" required>
+                            </div>
+
+                            <div class="form-actions field-span-2">
+                                <button type="submit" id="btn-salvar">Cadastrar</button>
+                                <button type="button" id="btn-cancelar" class="btn-secondary hidden">Cancelar</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Lista de Socios</h3>
+                        </div>
+                        <div class="card-toolbar">
+                            <div class="toolbar-field">
+                                <label for="filtro-socios">Buscar socios</label>
+                                <input type="search" id="filtro-socios" placeholder="Nome, celular ou e-mail">
+                            </div>
+                            <div class="toolbar-actions">
+                                <button type="button" id="btn-exportar-socios" class="btn-secondary">Exportar CSV</button>
+                            </div>
+                        </div>
+                        <div class="table-wrapper">
+                            <table id="tabela-socios">
+                                <thead>
+                                    <tr>
+                                        <th>Nome</th>
+                                        <th>Celular</th>
+                                        <th>E-mail</th>
+                                        <th>Acoes</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="participantes" class="content-section">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Lista de Participantes do Sitio</h2>
+                            <p>Controle os valores combinados e acompanhe cada parcela paga.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Adicionar Participante</h3>
+                        </div>
+                        <form id="participante-form" class="crud-form">
+                            <input type="hidden" id="participante-id">
+
+                            <div class="field-group">
+                                <label for="nome-participante">Nome completo</label>
+                                <input type="text" id="nome-participante" required>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="valor-participacao">Valor total da participacao</label>
+                                <input type="number" id="valor-participacao" min="0" step="0.01" required>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="parcelas">Numero de parcelas</label>
+                                <input type="number" id="parcelas" min="1" max="10" required>
+                            </div>
+
+                            <div class="form-actions field-span-2">
+                                <button type="submit" id="btn-salvar-participante">Cadastrar</button>
+                                <button type="button" id="btn-cancelar-participante" class="btn-secondary hidden">Cancelar</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Controle de Pagamentos</h3>
+                        </div>
+                        <div class="card-toolbar card-toolbar-grid">
+                            <div class="toolbar-field">
+                                <label for="filtro-participantes">Buscar participantes</label>
+                                <input type="search" id="filtro-participantes" placeholder="Buscar por nome">
+                            </div>
+                            <div class="toolbar-field">
+                                <label for="filtro-status-participantes">Filtrar status</label>
+                                <select id="filtro-status-participantes">
+                                    <option value="todos">Todos</option>
+                                    <option value="pago">Pago</option>
+                                    <option value="pendente">Pendente</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-actions">
+                                <button type="button" id="btn-exportar-participantes" class="btn-secondary">Exportar CSV</button>
+                            </div>
+                        </div>
+                        <div class="table-wrapper">
+                            <table id="tabela-participantes">
+                                <thead>
+                                    <tr>
+                                        <th>Nome</th>
+                                        <th>Parcela</th>
+                                        <th>Valor da Parcela</th>
+                                        <th>Status</th>
+                                        <th>Atualizado em</th>
+                                        <th>Acoes</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="despesas" class="content-section">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Controle de Despesas</h2>
+                            <p>Registre entradas extras e saidas para manter o saldo real sempre visivel.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Novo Lancamento</h3>
+                        </div>
+                        <form id="despesa-form" class="crud-form">
+                            <input type="hidden" id="despesa-id">
+
+                            <div class="field-group field-span-2">
+                                <label for="descricao-despesa">Descricao</label>
+                                <input type="text" id="descricao-despesa" required>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="tipo-despesa">Tipo</label>
+                                <select id="tipo-despesa" required>
+                                    <option value="saida">Saida</option>
+                                    <option value="entrada">Entrada</option>
+                                </select>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="valor-despesa">Valor</label>
+                                <input type="number" id="valor-despesa" min="0" step="0.01" required>
+                            </div>
+
+                            <div class="field-group">
+                                <label for="data-despesa">Data</label>
+                                <input type="date" id="data-despesa" required>
+                            </div>
+
+                            <div class="form-actions field-span-2">
+                                <button type="submit" id="btn-salvar-despesa">Salvar lancamento</button>
+                                <button type="button" id="btn-cancelar-despesa" class="btn-secondary hidden">Cancelar</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Historico de Lancamentos</h3>
+                        </div>
+                        <div class="card-toolbar card-toolbar-grid">
+                            <div class="toolbar-field">
+                                <label for="filtro-despesas">Buscar lancamentos</label>
+                                <input type="search" id="filtro-despesas" placeholder="Descricao ou data">
+                            </div>
+                            <div class="toolbar-field">
+                                <label for="filtro-tipo-despesas">Filtrar tipo</label>
+                                <select id="filtro-tipo-despesas">
+                                    <option value="todos">Todos</option>
+                                    <option value="entrada">Entrada</option>
+                                    <option value="saida">Saida</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-actions">
+                                <button type="button" id="btn-exportar-despesas" class="btn-secondary">Exportar CSV</button>
+                            </div>
+                        </div>
+                        <div class="table-wrapper">
+                            <table id="tabela-despesas">
+                                <thead>
+                                    <tr>
+                                        <th>Data</th>
+                                        <th>Descricao</th>
+                                        <th>Tipo</th>
+                                        <th>Valor</th>
+                                        <th>Acoes</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <footer class="footer">
+            <p>Comunidade SASV &copy; 2026</p>
+            <div class="social-links">
+                <a href="https://facebook.com/comunidadesasv" target="_blank" rel="noreferrer noopener">Facebook</a>
+                <a href="https://instagram.com/comunidadesasv" target="_blank" rel="noreferrer noopener">Instagram</a>
+            </div>
+        </footer>
+    </div>
+
+    <div id="app-messages" class="message-stack" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>

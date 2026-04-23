@@ -1,0 +1,10 @@
+{
+  "name": "controle-sasv",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API local gratuita para o Controle Financeiro SASV",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}
